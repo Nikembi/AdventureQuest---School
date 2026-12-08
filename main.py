@@ -1,5 +1,6 @@
 import locations
 import character as char
+import monster
 import os
 
 
@@ -28,7 +29,8 @@ def draw_hud(character, row, col):
     print("| " + f"{'Available Commands:':<77}" + " |")
     print("| " + f"{'- Move: north (n), south (s), east (e), west (w)':<77}" + " |")
     print("| " + f"{'- Actions: pick up (p), drop (d), use (u)':<77}" + " |")
-    print("| " + f"{'- Inspect the area (x)':<77}" + " |")
+    print("| " + f"{'- Talk to someone (x)':<77}" + " |")
+    print("| " + f"{'- Fight a monster (f)':<77}" + " |")
     print("| " + f"{'- Inventory: view inventory (i)':<77}" + " |")
     print("| " + f"{'- View Map (m)':<77}" + " |")
     print("| " + f"{'- Quest Log (j)':<77}" + " |")
@@ -66,6 +68,70 @@ def show_map(row, col, visited, inventory):
     print("Recently explored: " + str(visited[-3:]))
     # sorted() gives back a sorted copy, so the real inventory keeps its order
     print("Carrying (" + str(len(inventory)) + "): " + ", ".join(sorted(inventory)))
+
+
+def fight(foe, character, inventory):
+    """Run a TURN-BASED battle. Each round: show health, ask for a choice, act,
+    then let the monster strike back. Return True if the hero lives, False if not."""
+    print("A wild " + foe.name + " appears! (Health: " + str(foe.health) + ")")
+    while foe.is_alive() and character["health"] > 0:
+        print("-- Your Health: " + str(character["health"]) + " | " + foe.name + " Health: " + str(foe.health) + " --")
+        choice = input("Choose: (a)ttack, (d)efend, (p)otion, (f)lee: ").strip().lower()
+        defending = False
+        if choice == "a":
+            foe.take_damage(character["attack"])
+            print("You strike the " + foe.name + " for " + str(character["attack"]) + ". (" + foe.name + " Health: " + str(foe.health) + ")")
+        elif choice == "d":
+            defending = True
+            print("You raise your guard.")
+        elif choice == "p":
+            if "Potion" in inventory:
+                inventory.remove("Potion")
+                character["health"] = character["health"] + 20
+                if character["health"] > 100:
+                    character["health"] = 100
+                print("You drink a Potion and heal. (Your Health: " + str(character["health"]) + ")")
+            else:
+                print("You have no Potion!")
+        elif choice == "f":
+            print("You flee from the " + foe.name + "!")
+            return True
+        else:
+            print("Invalid choice.")
+        if foe.is_alive():
+            damage = foe.power
+            if defending:
+                damage = damage // 2
+            character["health"] = character["health"] - damage
+            if character["health"] < 0:
+                character["health"] = 0
+            print("The " + foe.name + " hits you for " + str(damage) + ". (Your Health: " + str(character["health"]) + ")")
+    if not foe.is_alive():
+        character["gold"] = character["gold"] + foe.reward
+        print("You defeated the " + foe.name + "! You found " + str(foe.reward) + " gold.")
+        return True
+    return False
+
+
+def talk_to(npc, character, inventory, quests):
+    """Give the NPC's quest, or complete it when you carry the item, or thank you."""
+    print(npc["name"] + ": \"" + npc["intro"] + "\"")
+    if npc["quest_id"] not in quests:
+        quests[npc["quest_id"]] = {"name": npc["quest_name"], "status": "active", "desc": npc["ask"]}
+        print(npc["name"] + ": \"" + npc["ask"] + "\"")
+        print("(New quest added: " + npc["quest_name"] + ")")
+    elif quests[npc["quest_id"]]["status"] == "active":
+        if npc["item"] in inventory:
+            inventory.remove(npc["item"])
+            character["gold"] = character["gold"] + npc["reward"]
+            quests[npc["quest_id"]]["status"] = "done"
+            print(npc["name"] + ": \"" + npc["done"] + "\"")
+            print("(Quest complete! +" + str(npc["reward"]) + " gold.)")
+        else:
+            print(npc["name"] + ": \"" + npc["ask"] + "\"")
+            print("(You still need: " + npc["item"] + ")")
+    else:
+        print(npc["name"] + ": \"Thank you again, traveler.\"")
 
 
 print_title()
@@ -107,9 +173,10 @@ if menu_choice == "1":
     row = 0
     col = 0
     visited = [(0, 0)]
-    quests = {   # a DICTIONARY of quests; each value is a dictionary
-        "relic": {"name": "The Lost Relic", "status": "active", "desc": "Return the Relic to the Village Elder."},
-        "crown": {"name": "The Castle's Crown", "status": "active", "desc": "Bring the Crown to the Castle Guard."},
+    quests = {}
+    monsters = {   # each value is a Monster OBJECT built from the class
+        (0, 3): monster.Monster("Forest Goblin", 40, 5, 15),
+        (2, 1): monster.Monster("Ruin Wraith", 60, 8, 25),
     }
 
     location_count = len(locations.world) * len(locations.world[0])
@@ -133,10 +200,7 @@ if menu_choice == "1":
         draw_hud(character, row, col)
 
 
-        if row == 0 and col == 0:
-            print(f"Welcome, {character['name']}! You stand at the edge of the Uncharted Territory, where danger and opportunity lurk at every turn. Your journey to the Enchanted Castle begins here. To the east lies an Abandoned Village shrouded in mystery, and to the south, a Haunted Forest beckons with eerie silence.")
-        else:
-            print("Descriptions coming soon.")
+        print(locations.describe(row, col))   # each tile prints its own description
 
         here = locations.items_here(row, col)
         if len(here) > 0:
@@ -200,12 +264,6 @@ if menu_choice == "1":
                     print(f"You use the {item}.")
                 else:
                     print(f"You don't have {item}.")
-            elif verb == "x":   # inspect
-                npc = locations.npc_here(row, col)   # look up the NPC on this tile
-                if npc is not None:                  # .get returned a dict -- someone is here
-                    print(npc["name"] + ": \"" + npc["dialogue"] + "\"")
-                else:
-                    print("There is no one here to inspect.")
             elif verb == "j":   # quest log (journal)
                 print("=" * 80)
                 print("Quest Log".center(80))
@@ -213,6 +271,24 @@ if menu_choice == "1":
                 for key in quests:      # walk the dictionary by key
                     quest = quests[key] # each value is itself a dictionary
                     print("- " + quest["name"] + " [" + quest["status"] + "]: " + quest["desc"])
+            elif verb == "x":   # talk to the NPC on this tile
+                npc = locations.npc_here(row, col)
+                if npc is not None:
+                    talk_to(npc, character, inventory, quests)
+                else:
+                    print("There is no one here to talk to.")
+            elif verb == "f":   # fight the monster on this tile
+                foe = monsters.get((row, col))
+                if foe is None:
+                    print("There is nothing to fight here.")
+                elif not foe.is_alive():
+                    print("The " + foe.name + " is already defeated.")
+                else:
+                    survived = fight(foe, character, inventory)
+                    if not survived:
+                        print("You have fallen in battle...")
+                        print("GAME OVER")
+                        game_running = False
             else:
                 print("Invalid command.")
 

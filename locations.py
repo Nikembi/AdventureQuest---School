@@ -25,12 +25,58 @@ def items_here(row, col):
     return location_items[row][col]
 
 
+descriptions = {
+    "Uncharted Territory": "Mist swallows the land here; only the brave or the lost wander this far.",
+    "Haunted Forest": "Twisted trees claw at the sky, and something rustles just out of sight.",
+    "Mystical City": "Spires of glass and light rise overhead, humming with old magic.",
+    "Abandoned Village": "Empty cottages lean in the wind; the hearths have long gone cold.",
+    "Forest Camp": "A ring of tents and a dying fire mark a camp someone left in a hurry.",
+    "Magical Spring": "Clear water glows faintly, and the air tastes of silver and calm.",
+    "Ancient Ruins": "Fallen columns and worn carvings whisper of a kingdom lost to time.",
+    "Enchanted Castle": "Great gates of enchanted stone tower above you, warm with a strange power.",
+}
+
+def describe(row, col):
+    """Return the description for this tile. The starting tile keeps its own welcome;
+    every other tile looks its description up by room name in the descriptions dict."""
+    if row == 0 and col == 0:
+        return "Welcome! You stand at the edge of the Uncharted Territory, where danger and opportunity lurk at every turn. Your journey to the Enchanted Castle begins here. To the east lies an Abandoned Village shrouded in mystery, and to the south, a Haunted Forest beckons with eerie silence."
+    return descriptions[world[row][col]]
+
+
 # People standing at certain tiles -- a DICTIONARY keyed by a (row, col) tuple.
-# Each value is itself a dictionary: the NPC's name and what they say.
+# A quest is completed by bringing its "item" back to the NPC.
 npcs = {
-    (0, 1): {"name": "Wandering Hermit", "dialogue": "The Haunted Forest hides more than shadows."},
-    (1, 0): {"name": "Village Elder", "dialogue": "Return our Relic from the Ancient Ruins and we are in your debt."},
-    (2, 2): {"name": "Castle Guard", "dialogue": "None pass to the Enchanted Castle without the Crown."},
+    (0, 1): {
+        "name": "Wandering Hermit",
+        "intro": "The Haunted Forest hides more than shadows, traveler.",
+        "quest_id": "herbs",
+        "quest_name": "The Hermit's Remedy",
+        "ask": "Bring me Herbs from the Haunted Forest and I will reward you.",
+        "item": "Herbs",
+        "reward": 20,
+        "done": "These Herbs will cure my ailment. Bless you, traveler.",
+    },
+    (1, 0): {
+        "name": "Village Elder",
+        "intro": "Our village has suffered since the Relic was lost.",
+        "quest_id": "relic",
+        "quest_name": "The Lost Relic",
+        "ask": "Return the Relic from the Ancient Ruins and we are in your debt.",
+        "item": "Relic",
+        "reward": 50,
+        "done": "The Relic, at last! The village is forever in your debt.",
+    },
+    (2, 2): {
+        "name": "Castle Guard",
+        "intro": "None pass to the Enchanted Castle without proof of worth.",
+        "quest_id": "crown",
+        "quest_name": "The Castle's Crown",
+        "ask": "Bring me the Crown from the Enchanted Castle to prove yourself.",
+        "item": "Crown",
+        "reward": 75,
+        "done": "The Crown! You have proven yourself. The castle is open to you.",
+    },
 }
 
 def npc_here(row, col):
