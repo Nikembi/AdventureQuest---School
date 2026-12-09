@@ -16,6 +16,20 @@ location_items = [
 ]
 
 
+def initialize_world():
+    """Print the world grid when a new game starts (doesn't touch location_items)."""
+    location_count = len(world) * len(world[0])
+
+    print("Initializing game world...")
+    print("Row 0:", world[0])
+    print("Row 1:", world[1])
+    print("Row 2:", world[2])
+    print("Row 3:", world[3])
+    print("Row 4:", world[4])
+    print(f"Game world ready. {location_count} locations loaded.")
+    print("")
+
+
 def location_name(row, col):
     return world[row][col]
 
